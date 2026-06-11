@@ -69,13 +69,16 @@ std::optional<Employee> Repository::readById(int id) {
 }
 
 // 특정 필드 값으로 검색 — POC demo_safe_access() 패턴
+// string 필드: get<string>() 비교 / int 필드: dump() 비교로 타입 무관 검색 지원
 std::vector<Employee> Repository::readByKey(const std::string& field, const std::string& value) {
     auto j = storage_.load();
     std::vector<Employee> result;
     for (const auto& item : j.at("employees")) {
-        if (item.contains(field) && item.at(field).dump() == "\"" + value + "\"") {
-            result.push_back(fromJson(item));
-        }
+        if (!item.contains(field)) continue;
+        const auto& v = item.at(field);
+        bool match = v.is_string() ? v.get<std::string>() == value
+                                   : v.dump() == value;
+        if (match) result.push_back(fromJson(item));
     }
     return result;
 }

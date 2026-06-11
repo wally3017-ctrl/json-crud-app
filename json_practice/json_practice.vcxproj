@@ -149,6 +149,7 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\JsonStorage.cpp" />
     <ClCompile Include="src\Repository.cpp" />
+    <ClCompile Include="src\Menu.cpp" />
   </ItemGroup>
   <!-- 헤더 파일 -->
   <ItemGroup>
@@ -156,6 +157,7 @@
     <ClInclude Include="src\Employee.h" />
     <ClInclude Include="src\JsonStorage.h" />
     <ClInclude Include="src\Repository.h" />
+    <ClInclude Include="src\Menu.h" />
   </ItemGroup>
   <!-- 기타 -->
   <ItemGroup>

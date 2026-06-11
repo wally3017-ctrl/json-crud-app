@@ -81,12 +81,15 @@
   <ItemGroup>
     <ClCompile Include="src\JsonStorage.cpp" />
     <ClCompile Include="src\Repository.cpp" />
+    <ClCompile Include="src\Menu.cpp" />
   </ItemGroup>
   <!-- 테스트 소스 -->
   <ItemGroup>
     <ClCompile Include="tests\test_main.cpp" />
     <ClCompile Include="tests\JsonStorageTest.cpp" />
     <ClCompile Include="tests\RepositoryTest.cpp" />
+    <ClCompile Include="tests\MenuTest.cpp" />
+    <ClCompile Include="tests\IntegrationTest.cpp" />
   </ItemGroup>
   <!-- 헤더 -->
   <ItemGroup>
@@ -94,7 +97,9 @@
     <ClInclude Include="src\Employee.h" />
     <ClInclude Include="src\JsonStorage.h" />
     <ClInclude Include="src\Repository.h" />
+    <ClInclude Include="src\Menu.h" />
     <ClInclude Include="tests\MockJsonStorage.h" />
+    <ClInclude Include="tests\MockRepository.h" />
   </ItemGroup>
   <!-- NuGet -->
   <ItemGroup>
