@@ -29,3 +29,7 @@ packages/
 
 # temp
 temp/
+
+# 임시 테스트 (공격적 버그 탐지용, 리팩토링 내성 낮음 — git 제외)
+temp_tests/
+json_practice_tmptest.vcxproj
