@@ -76,6 +76,7 @@
 ## 3. 아키텍처 설계
 
 POC의 단일 `main.cpp` 구조를 역할별로 분리하되, POC 패턴을 그대로 계승한다.
+GMock 테스트를 위해 `IJsonStorage` 인터페이스를 추출하여 의존성 주입 구조를 사용한다.
 
 ```
 main.cpp
@@ -85,7 +86,9 @@ main.cpp
         ├── Repository::readById()  ← demo_safe_access (ID/키 값 검색)
         ├── Repository::update()    ← demo_safe_access + demo_build_and_serialize
         └── Repository::remove()    ← demo_safe_access
-              └── JsonStorage::load() / save()   ← demo_parse_from_file
+              └── IJsonStorage (인터페이스)
+                    ├── JsonStorage::load() / save()   ← demo_parse_from_file (실제)
+                    └── MockJsonStorage                ← GMock (테스트용)
 ```
 
 ### 파일 구조
@@ -93,17 +96,29 @@ main.cpp
 ```
 json_practice/
 ├── CLAUDE.md
+├── README.md
 ├── temp_docs/
-│   └── PLAN.md                 (이 파일)
+│   ├── PLAN.md                 (이 파일)
+│   ├── PHASE1.md
+│   ├── PHASE2.md
+│   └── PHASE3.md
 ├── include/
 │   └── nlohmann/
 │       └── json.hpp            (POC에서 복사)
 ├── src/
 │   ├── main.cpp
 │   ├── Employee.h              도메인 구조체
+│   ├── IJsonStorage.h          인터페이스 (GMock 대응)
 │   ├── JsonStorage.h / .cpp    파일 읽기/쓰기  (POC: demo_parse_from_file)
 │   ├── Repository.h / .cpp     CRUD 로직
-│   └── Menu.h / .cpp           콘솔 UI
+│   └── Menu.h / .cpp           콘솔 UI (in_/out_ 주입으로 테스트 가능)
+├── tests/
+│   ├── MockJsonStorage.h       GMock — JsonStorage mock
+│   ├── MockRepository.h        GMock — Repository mock
+│   ├── JsonStorageTest.cpp     Phase 1 단위 테스트
+│   ├── RepositoryTest.cpp      Phase 2 단위 테스트
+│   ├── MenuTest.cpp            Phase 3 단위 테스트
+│   └── IntegrationTest.cpp     Phase 3 통합 테스트
 └── data/
     └── employees.json          런타임 데이터
 ```
@@ -123,14 +138,27 @@ struct Employee {
 };
 ```
 
+### IJsonStorage (인터페이스)
+
+```cpp
+class IJsonStorage {
+public:
+    virtual ~IJsonStorage() = default;
+    virtual nlohmann::json load() = 0;
+    virtual void save(const nlohmann::json& data) = 0;
+};
+```
+
+> GMock으로 mock하기 위해 순수 가상 인터페이스 추출 — `JsonStorage`와 `MockJsonStorage` 모두 구현
+
 ### JsonStorage
 
 ```cpp
-class JsonStorage {
+class JsonStorage : public IJsonStorage {
 public:
     explicit JsonStorage(const std::string& filePath);
-    nlohmann::json load();           // 파일 없으면 빈 JSON 반환
-    void           save(const nlohmann::json& data);
+    nlohmann::json load() override;   // 파일 없으면 {"employees":[]} 반환
+    void save(const nlohmann::json& data) override;
 private:
     std::string filePath_;
 };
@@ -141,17 +169,17 @@ private:
 ```cpp
 class Repository {
 public:
-    explicit Repository(JsonStorage& storage);
-    void                     create(const Employee& emp);       // Create
-    std::vector<Employee>    readAll();                         // Read - 전체 목록
-    std::optional<Employee>  readById(int id);                  // Read - ID 검색
+    explicit Repository(IJsonStorage& storage);   // 인터페이스 참조로 변경
+    void                     create(const Employee& emp);
+    std::vector<Employee>    readAll();
+    std::optional<Employee>  readById(int id);
     std::vector<Employee>    readByKey(const std::string& field,
-                                       const std::string& value); // Read - 키 값 검색
-    bool                     update(int id, const Employee& emp); // Update - 특정 필드 수정
-    bool                     remove(int id);                    // Delete - 안전한 삭제
+                                       const std::string& value);
+    bool                     update(int id, const Employee& emp);
+    bool                     remove(int id);
 private:
-    JsonStorage& storage_;
-    int          nextId();
+    IJsonStorage& storage_;
+    int           nextId();
 };
 ```
 
@@ -162,31 +190,50 @@ private:
 ```cpp
 class Menu {
 public:
-    explicit Menu(Repository& repo);
+    explicit Menu(Repository& repo,
+                  std::istream& in  = std::cin,
+                  std::ostream& out = std::cout);
     void run();
 private:
-    void showList();        // Read - 전체 목록
-    void searchRecord();    // Read - ID 또는 키 값 검색
-    void addRecord();       // Create
-    void editRecord();      // Update - 필드 선택 후 수정
-    void deleteRecord();    // Delete - 삭제 전 확인 prompt
-    Repository& repo_;
+    void showList();
+    void searchRecord();
+    void addRecord();
+    void editRecord();
+    void deleteRecord();
+    Repository&   repo_;
+    std::istream& in_;    // 테스트 시 std::istringstream 주입
+    std::ostream& out_;   // 테스트 시 std::ostringstream 주입
 };
 ```
 
+> `in_` / `out_` 의존성 주입: 단위 테스트에서 실제 콘솔 없이 입출력 검증 가능
+
 ---
 
-## 5. 구현 순서
+## 5. 구현 순서 및 Phase 계획
 
-| 단계 | 작업 | 파일 | POC 참조 |
-|------|------|------|----------|
-| 1 | nlohmann/json.hpp POC에서 복사 | `include/nlohmann/json.hpp` | - |
-| 2 | Employee 구조체 정의 | `src/Employee.h` | - |
-| 3 | JsonStorage 구현 (load/save) | `src/JsonStorage.h/.cpp` | `demo_parse_from_file` |
-| 4 | Repository CRUD 구현 | `src/Repository.h/.cpp` | `demo_safe_access`, `demo_to_flat_map` |
-| 5 | Menu 콘솔 UI 구현 | `src/Menu.h/.cpp` | - |
-| 6 | main.cpp 진입점 연결 | `src/main.cpp` | - |
-| 7 | vcxproj에 소스 파일 등록 | `json_practice.vcxproj` | - |
+개발은 3개의 Phase로 나누어 진행한다. 각 Phase는 이전 Phase 완료 후 시작한다.
+
+| Phase | 목표 | 상세 계획 |
+|-------|------|-----------|
+| **Phase 1** | 기반 구조 (Foundation) | [PHASE1.md](PHASE1.md) |
+| **Phase 2** | CRUD 핵심 로직 (Core Logic) | [PHASE2.md](PHASE2.md) |
+| **Phase 3** | 콘솔 UI 및 통합 (UI & Integration) | [PHASE3.md](PHASE3.md) |
+
+### Phase별 작업 요약
+
+| 단계 | Phase | 분류 | 작업 | 파일 |
+|------|-------|------|------|------|
+| 1 | Phase 1 | 환경 | vcpkg Google Test/Mock 설치 | vcpkg |
+| 2 | Phase 1 | 환경 | nlohmann/json.hpp POC에서 복사 | `include/nlohmann/json.hpp` |
+| 3 | Phase 1 | 구현 | `IJsonStorage` 인터페이스 정의 | `src/IJsonStorage.h` |
+| 4 | Phase 1 | 구현 | Employee 구조체, JsonStorage 구현 | `src/Employee.h`, `src/JsonStorage.h/.cpp` |
+| 5 | Phase 1 | 테스트 | JsonStorageTest (3개) | `tests/JsonStorageTest.cpp` |
+| 6 | Phase 2 | 구현 | Repository CRUD 구현 | `src/Repository.h/.cpp` |
+| 7 | Phase 2 | 테스트 | MockJsonStorage + RepositoryTest (8개) | `tests/MockJsonStorage.h`, `tests/RepositoryTest.cpp` |
+| 8 | Phase 3 | 구현 | Menu 콘솔 UI, main.cpp 통합 | `src/Menu.h/.cpp`, `src/main.cpp` |
+| 9 | Phase 3 | 테스트 | MockRepository + MenuTest (3개) | `tests/MockRepository.h`, `tests/MenuTest.cpp` |
+| 10 | Phase 3 | 테스트 | IntegrationTest — 전체 CRUD 흐름 (1개) | `tests/IntegrationTest.cpp` |
 
 ---
 
@@ -236,3 +283,34 @@ private:
 5. **한국어 출력**: `SetConsoleOutputCP(CP_UTF8)` — main.cpp 최상단
 6. **안전한 삭제**: Delete 전 대상 레코드 출력 후 사용자 확인(y/N) — 과제 요구사항
 7. **키 값 검색**: `readByKey(field, value)` — 과제 요구사항 "특정 ID/키 값으로 검색" 대응
+
+---
+
+## 8. 테스트 전략
+
+### 테스트 프레임워크
+
+| 항목 | 내용 |
+|------|------|
+| 프레임워크 | Google Test + Google Mock (gtest / gmock) |
+| 설치 방법 | `vcpkg install gtest:x64-windows` |
+| 테스트 프로젝트 | `json_practice_test.vcxproj` (별도 Console Application) |
+
+### 테스트 유형별 전략
+
+| 유형 | 대상 | Mock 사용 | 파일 I/O |
+|------|------|-----------|----------|
+| 단위 테스트 | JsonStorage | 없음 | 임시 파일 사용 후 `TearDown`에서 삭제 |
+| 단위 테스트 | Repository | `MockJsonStorage` | 없음 (mock이 대체) |
+| 단위 테스트 | Menu | `MockRepository` | 없음 (`istringstream` / `ostringstream` 주입) |
+| 통합 테스트 | 전체 흐름 | 없음 | 임시 파일 사용 후 `TearDown`에서 삭제 |
+
+### 테스트 수량 계획
+
+| Phase | 테스트 파일 | 테스트 수 |
+|-------|------------|----------|
+| Phase 1 | `JsonStorageTest.cpp` | 3개 |
+| Phase 2 | `RepositoryTest.cpp` | 8개 |
+| Phase 3 | `MenuTest.cpp` | 3개 |
+| Phase 3 | `IntegrationTest.cpp` | 1개 |
+| **합계** | | **15개** |

@@ -24,5 +24,8 @@ ipch/
 *.dll
 *.exe
 
+# NuGet
+packages/
+
 # temp
 temp/
