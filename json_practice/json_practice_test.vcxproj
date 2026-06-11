@@ -80,17 +80,21 @@
   <!-- 프로덕션 소스 (main.cpp 제외) -->
   <ItemGroup>
     <ClCompile Include="src\JsonStorage.cpp" />
+    <ClCompile Include="src\Repository.cpp" />
   </ItemGroup>
   <!-- 테스트 소스 -->
   <ItemGroup>
     <ClCompile Include="tests\test_main.cpp" />
     <ClCompile Include="tests\JsonStorageTest.cpp" />
+    <ClCompile Include="tests\RepositoryTest.cpp" />
   </ItemGroup>
   <!-- 헤더 -->
   <ItemGroup>
     <ClInclude Include="src\IJsonStorage.h" />
     <ClInclude Include="src\Employee.h" />
     <ClInclude Include="src\JsonStorage.h" />
+    <ClInclude Include="src\Repository.h" />
+    <ClInclude Include="tests\MockJsonStorage.h" />
   </ItemGroup>
   <!-- NuGet -->
   <ItemGroup>

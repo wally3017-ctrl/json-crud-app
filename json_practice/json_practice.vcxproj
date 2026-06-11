@@ -148,12 +148,14 @@
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\JsonStorage.cpp" />
+    <ClCompile Include="src\Repository.cpp" />
   </ItemGroup>
   <!-- 헤더 파일 -->
   <ItemGroup>
     <ClInclude Include="src\IJsonStorage.h" />
     <ClInclude Include="src\Employee.h" />
     <ClInclude Include="src\JsonStorage.h" />
+    <ClInclude Include="src\Repository.h" />
   </ItemGroup>
   <!-- 기타 -->
   <ItemGroup>
