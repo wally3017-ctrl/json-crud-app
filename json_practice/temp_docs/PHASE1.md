@@ -7,14 +7,14 @@
 
 | # | 분류 | 작업 | 파일 | 완료 |
 |---|------|------|------|------|
-| 1 | 환경 | nlohmann/json.hpp POC 저장소에서 복사 | `include/nlohmann/json.hpp` | [ ] |
-| 2 | 환경 | vcpkg로 Google Test / Mock 설치 | vcpkg, `json_practice_test.vcxproj` | [ ] |
-| 3 | 구현 | `IJsonStorage` 인터페이스 정의 | `src/IJsonStorage.h` | [ ] |
-| 4 | 구현 | `Employee` 구조체 정의 | `src/Employee.h` | [ ] |
-| 5 | 구현 | `JsonStorage` 클래스 구현 | `src/JsonStorage.h` / `src/JsonStorage.cpp` | [ ] |
-| 6 | 구현 | main.cpp 최소 진입점 (빌드 확인용) | `src/main.cpp` | [ ] |
-| 7 | 테스트 | `JsonStorageTest` 작성 | `tests/JsonStorageTest.cpp` | [ ] |
-| 8 | 빌드 | vcxproj에 Phase 1 소스 파일 등록 | `json_practice.vcxproj` / `json_practice_test.vcxproj` | [ ] |
+| 1 | 환경 | nlohmann/json.hpp POC 저장소에서 복사 | `include/nlohmann/json.hpp` | [x] |
+| 2 | 환경 | vcpkg로 Google Test / Mock 설치 | vcpkg, `json_practice_test.vcxproj` | [x] |
+| 3 | 구현 | `IJsonStorage` 인터페이스 정의 | `src/IJsonStorage.h` | [x] |
+| 4 | 구현 | `Employee` 구조체 정의 | `src/Employee.h` | [x] |
+| 5 | 구현 | `JsonStorage` 클래스 구현 | `src/JsonStorage.h` / `src/JsonStorage.cpp` | [x] |
+| 6 | 구현 | main.cpp 최소 진입점 (빌드 확인용) | `src/main.cpp` | [x] |
+| 7 | 테스트 | `JsonStorageTest` 작성 | `tests/JsonStorageTest.cpp` | [x] |
+| 8 | 빌드 | vcxproj에 Phase 1 소스 파일 등록 | `json_practice.vcxproj` / `json_practice_test.vcxproj` | [x] |
 
 ---
 
@@ -138,11 +138,11 @@ TEST_F(JsonStorageTest, SaveWritesPrettyJson) {
 
 ## 완료 기준 (Definition of Done)
 
-- [ ] 빌드 오류 없이 컴파일 성공 (Debug x64)
-- [ ] `JsonStorage::load()` — 파일 없을 때 빈 구조 반환 확인
-- [ ] `JsonStorage::save()` — 저장 후 파일 내용 육안 확인
-- [ ] `data/employees.json` 자동 생성 확인
-- [ ] 단위 테스트 3개 모두 PASS
+- [x] 빌드 오류 없이 컴파일 성공 (Debug x64)
+- [x] `JsonStorage::load()` — 파일 없을 때 빈 구조 반환 확인
+- [x] `JsonStorage::save()` — 저장 후 파일 내용 육안 확인
+- [x] `data/employees.json` 자동 생성 확인
+- [x] 단위 테스트 3개 모두 PASS
 
 ## 참조
 

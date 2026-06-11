@@ -7,17 +7,17 @@
 
 | # | 분류 | 작업 | 파일 | 완료 |
 |---|------|------|------|------|
-| 1 | 구현 | Menu 클래스 뼈대 및 메인 루프 | `src/Menu.h` / `src/Menu.cpp` | [ ] |
-| 2 | 구현 | `showList()` (전체 목록 출력) | `src/Menu.cpp` | [ ] |
-| 3 | 구현 | `searchRecord()` (ID / 키 값 검색) | `src/Menu.cpp` | [ ] |
-| 4 | 구현 | `addRecord()` (직원 추가) | `src/Menu.cpp` | [ ] |
-| 5 | 구현 | `editRecord()` (필드 선택 후 수정) | `src/Menu.cpp` | [ ] |
-| 6 | 구현 | `deleteRecord()` (확인 prompt 포함) | `src/Menu.cpp` | [ ] |
-| 7 | 구현 | main.cpp 최종 통합 | `src/main.cpp` | [ ] |
-| 8 | 테스트 | `MockRepository` 정의 | `tests/MockRepository.h` | [ ] |
-| 9 | 테스트 | `MenuTest` 작성 (cout/cin 리다이렉션) | `tests/MenuTest.cpp` | [ ] |
-| 10 | 테스트 | `IntegrationTest` 작성 (실제 파일 I/O) | `tests/IntegrationTest.cpp` | [ ] |
-| 11 | 빌드 | vcxproj에 Phase 3 소스 파일 등록 | `json_practice.vcxproj` / `json_practice_test.vcxproj` | [ ] |
+| 1 | 구현 | Menu 클래스 뼈대 및 메인 루프 | `src/Menu.h` / `src/Menu.cpp` | [x] |
+| 2 | 구현 | `showList()` (전체 목록 출력) | `src/Menu.cpp` | [x] |
+| 3 | 구현 | `searchRecord()` (ID / 키 값 검색) | `src/Menu.cpp` | [x] |
+| 4 | 구현 | `addRecord()` (직원 추가) | `src/Menu.cpp` | [x] |
+| 5 | 구현 | `editRecord()` (필드 선택 후 수정) | `src/Menu.cpp` | [x] |
+| 6 | 구현 | `deleteRecord()` (확인 prompt 포함) | `src/Menu.cpp` | [x] |
+| 7 | 구현 | main.cpp 최종 통합 | `src/main.cpp` | [x] |
+| 8 | 테스트 | `MockRepository` 정의 | `tests/MockRepository.h` | [x] |
+| 9 | 테스트 | `MenuTest` 작성 (cout/cin 리다이렉션) | `tests/MenuTest.cpp` | [x] |
+| 10 | 테스트 | `IntegrationTest` 작성 (실제 파일 I/O) | `tests/IntegrationTest.cpp` | [x] |
+| 11 | 빌드 | vcxproj에 Phase 3 소스 파일 등록 | `json_practice.vcxproj` / `json_practice_test.vcxproj` | [x] |
 
 ---
 
@@ -38,6 +38,7 @@ private:
     void addRecord();
     void editRecord();
     void deleteRecord();
+    void printEmployee(const Employee& e);   // 공통 출력 헬퍼
     Repository&   repo_;
     std::istream& in_;    // 테스트 시 std::istringstream 주입
     std::ostream& out_;   // 테스트 시 std::ostringstream 주입
@@ -103,18 +104,21 @@ int main() {
 ### MockRepository (`tests/MockRepository.h`)
 
 ```cpp
+#pragma once
 #include <gmock/gmock.h>
-#include "Repository.h"
+#include "../src/Repository.h"
+#include "MockJsonStorage.h"
 
 class MockRepository : public Repository {
 public:
-    MockRepository(IJsonStorage& s) : Repository(s) {}
-    MOCK_METHOD(void,                    create,     (const Employee&), ());
-    MOCK_METHOD(std::vector<Employee>,   readAll,    (), ());
-    MOCK_METHOD(std::optional<Employee>, readById,   (int), ());
-    MOCK_METHOD(std::vector<Employee>,   readByKey,  (const std::string&, const std::string&), ());
-    MOCK_METHOD(bool,                    update,     (int, const Employee&), ());
-    MOCK_METHOD(bool,                    remove,     (int), ());
+    explicit MockRepository(IJsonStorage& storage) : Repository(storage) {}
+
+    MOCK_METHOD(void,                    create,    (const Employee& emp),                                 (override));
+    MOCK_METHOD(std::vector<Employee>,   readAll,   (),                                                    (override));
+    MOCK_METHOD(std::optional<Employee>, readById,  (int id),                                              (override));
+    MOCK_METHOD(std::vector<Employee>,   readByKey, (const std::string& field, const std::string& value),  (override));
+    MOCK_METHOD(bool,                    update,    (int id, const Employee& emp),                         (override));
+    MOCK_METHOD(bool,                    remove,    (int id),                                              (override));
 };
 ```
 
@@ -136,18 +140,20 @@ protected:
     MockRepository   mockRepo{ mockStorage };
 };
 
-// 전체 목록 조회 — Repository::readAll 호출 확인
+// 전체 목록 조회 — readAll() 1회 호출 + 빈 목록 메시지 확인
 TEST_F(MenuTest, ShowListCallsReadAll) {
     EXPECT_CALL(mockRepo, readAll())
         .WillOnce(Return(std::vector<Employee>{}));
 
-    std::istringstream in("1\n0\n");   // 메뉴 선택: 1 → 목록, 0 → 종료
+    std::istringstream in("1\n0\n");
     std::ostringstream out;
     Menu menu(mockRepo, in, out);
     menu.run();
+
+    EXPECT_NE(out.str().find("등록된 직원이 없습니다"), std::string::npos);
 }
 
-// 직원 추가 — Repository::create 호출 확인
+// 직원 추가 — create() 1회 호출 + 등록 메시지 확인
 TEST_F(MenuTest, AddRecordCallsCreate) {
     EXPECT_CALL(mockRepo, create(_)).Times(1);
 
@@ -155,18 +161,22 @@ TEST_F(MenuTest, AddRecordCallsCreate) {
     std::ostringstream out;
     Menu menu(mockRepo, in, out);
     menu.run();
+
+    EXPECT_NE(out.str().find("등록되었습니다"), std::string::npos);
 }
 
-// 삭제 취소 — y 아닌 입력 시 remove 미호출
+// 삭제 취소 — y 외 입력 시 remove() 미호출 + 취소 메시지 확인
 TEST_F(MenuTest, DeleteCancelledWhenNotConfirmed) {
     Employee emp{ 1, "홍길동", "개발팀", 5000000 };
     EXPECT_CALL(mockRepo, readById(1)).WillOnce(Return(emp));
-    EXPECT_CALL(mockRepo, remove(_)).Times(0);   // 호출되면 안 됨
+    EXPECT_CALL(mockRepo, remove(_)).Times(0);
 
     std::istringstream in("5\n1\nN\n0\n");
     std::ostringstream out;
     Menu menu(mockRepo, in, out);
     menu.run();
+
+    EXPECT_NE(out.str().find("취소되었습니다"), std::string::npos);
 }
 ```
 
@@ -184,7 +194,7 @@ protected:
     void TearDown() override { std::filesystem::remove(testFile); }
 };
 
-// Create → ReadAll → Update → Delete 전체 흐름
+// Create → ReadAll → ReadById → ReadByKey → Update → Delete 전체 흐름
 TEST_F(IntegrationTest, FullCrudFlow) {
     JsonStorage storage(testFile);
     Repository  repo(storage);
@@ -197,25 +207,40 @@ TEST_F(IntegrationTest, FullCrudFlow) {
     auto all = repo.readAll();
     ASSERT_EQ(all.size(), 2u);
 
-    // ReadById
+    // ReadById — 존재하는 ID
     auto found = repo.readById(1);
     ASSERT_TRUE(found.has_value());
     EXPECT_EQ(found->name, "홍길동");
 
-    // ReadByKey
-    auto filtered = repo.readByKey("department", "기획팀");
-    ASSERT_EQ(filtered.size(), 1u);
-    EXPECT_EQ(filtered[0].name, "김철수");
+    // ReadById — 없는 ID
+    EXPECT_FALSE(repo.readById(99).has_value());
 
-    // Update
+    // ReadByKey — 부서 검색 (string 필드)
+    auto byDept = repo.readByKey("department", "기획팀");
+    ASSERT_EQ(byDept.size(), 1u);
+    EXPECT_EQ(byDept[0].name, "김철수");
+
+    // ReadByKey — 급여 검색 (int 필드 — dump() 비교로 타입 무관 지원)
+    auto bySalary = repo.readByKey("salary", "5000000");
+    ASSERT_EQ(bySalary.size(), 1u);
+    EXPECT_EQ(bySalary[0].name, "홍길동");
+
+    // Update — 존재하는 ID
     bool updated = repo.update(1, { 1, "홍길동", "인프라팀", 6000000 });
     ASSERT_TRUE(updated);
     EXPECT_EQ(repo.readById(1)->department, "인프라팀");
+    EXPECT_EQ(repo.readById(1)->salary,     6000000);
 
-    // Delete
+    // Update — 없는 ID
+    EXPECT_FALSE(repo.update(99, { 99, "없음", "없음", 0 }));
+
+    // Delete — 존재하는 ID
     bool removed = repo.remove(2);
     ASSERT_TRUE(removed);
     EXPECT_EQ(repo.readAll().size(), 1u);
+
+    // Delete — 없는 ID
+    EXPECT_FALSE(repo.remove(99));
 }
 ```
 
@@ -223,16 +248,16 @@ TEST_F(IntegrationTest, FullCrudFlow) {
 
 ## 완료 기준 (Definition of Done)
 
-- [ ] 전체 빌드 성공 (Debug x64, Release x64)
-- [ ] 메뉴 루프 정상 작동 및 0 입력 시 종료
-- [ ] 전체 목록 조회 — 테이블 형식 출력 확인
-- [ ] ID 검색 / 필드 검색 각각 동작 확인
-- [ ] 직원 추가 후 JSON 파일 반영 확인
-- [ ] 수정 — 필드 선택 후 값 변경 확인
-- [ ] 삭제 — y 입력 시 삭제, N 입력 시 취소 확인
-- [ ] 한국어 콘솔 출력 깨짐 없음 확인
-- [ ] MenuTest 3개 PASS
-- [ ] IntegrationTest 1개 PASS (전체 CRUD 흐름)
+- [x] 전체 빌드 성공 (Debug x64, Release x64)
+- [x] 메뉴 루프 정상 작동 및 0 입력 시 종료
+- [x] 전체 목록 조회 — 테이블 형식 출력 확인
+- [x] ID 검색 / 필드 검색 각각 동작 확인
+- [x] 직원 추가 후 JSON 파일 반영 확인
+- [x] 수정 — 필드 선택 후 값 변경 확인
+- [x] 삭제 — y 입력 시 삭제, N 입력 시 취소 확인
+- [x] 한국어 콘솔 출력 깨짐 없음 확인
+- [x] MenuTest 3개 PASS
+- [x] IntegrationTest 1개 PASS (전체 CRUD 흐름)
 
 ## 참조
 

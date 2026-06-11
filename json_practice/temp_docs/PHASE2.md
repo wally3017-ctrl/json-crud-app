@@ -8,16 +8,16 @@
 
 | # | 분류 | 작업 | 파일 | 완료 |
 |---|------|------|------|------|
-| 1 | 테스트 | `MockJsonStorage` 정의 | `tests/MockJsonStorage.h` | [ ] |
-| 2 | 구현 | `Repository` 클래스 뼈대 | `src/Repository.h` / `src/Repository.cpp` | [ ] |
-| 3 | 구현 | `create()` 구현 | `src/Repository.cpp` | [ ] |
-| 4 | 구현 | `readAll()` 구현 | `src/Repository.cpp` | [ ] |
-| 5 | 구현 | `readById()` 구현 | `src/Repository.cpp` | [ ] |
-| 6 | 구현 | `readByKey()` 구현 | `src/Repository.cpp` | [ ] |
-| 7 | 구현 | `update()` 구현 | `src/Repository.cpp` | [ ] |
-| 8 | 구현 | `remove()` 구현 | `src/Repository.cpp` | [ ] |
-| 9 | 테스트 | `RepositoryTest` 작성 | `tests/RepositoryTest.cpp` | [ ] |
-| 10 | 빌드 | vcxproj에 Phase 2 소스 파일 등록 | `json_practice.vcxproj` / `json_practice_test.vcxproj` | [ ] |
+| 1 | 테스트 | `MockJsonStorage` 정의 | `tests/MockJsonStorage.h` | [x] |
+| 2 | 구현 | `Repository` 클래스 뼈대 | `src/Repository.h` / `src/Repository.cpp` | [x] |
+| 3 | 구현 | `create()` 구현 | `src/Repository.cpp` | [x] |
+| 4 | 구현 | `readAll()` 구현 | `src/Repository.cpp` | [x] |
+| 5 | 구현 | `readById()` 구현 | `src/Repository.cpp` | [x] |
+| 6 | 구현 | `readByKey()` 구현 | `src/Repository.cpp` | [x] |
+| 7 | 구현 | `update()` 구현 | `src/Repository.cpp` | [x] |
+| 8 | 구현 | `remove()` 구현 | `src/Repository.cpp` | [x] |
+| 9 | 테스트 | `RepositoryTest` 작성 | `tests/RepositoryTest.cpp` | [x] |
+| 10 | 빌드 | vcxproj에 Phase 2 소스 파일 등록 | `json_practice.vcxproj` / `json_practice_test.vcxproj` | [x] |
 
 ---
 
@@ -29,18 +29,22 @@
 class Repository {
 public:
     explicit Repository(IJsonStorage& storage);
+    virtual ~Repository() = default;   // MockRepository 상속을 위해 필요
 
-    void                    create(const Employee& emp);
-    std::vector<Employee>   readAll();
-    std::optional<Employee> readById(int id);
-    std::vector<Employee>   readByKey(const std::string& field,
-                                      const std::string& value);
-    bool                    update(int id, const Employee& emp);
-    bool                    remove(int id);
+    virtual void                    create(const Employee& emp);
+    virtual std::vector<Employee>   readAll();
+    virtual std::optional<Employee> readById(int id);
+    virtual std::vector<Employee>   readByKey(const std::string& field,
+                                              const std::string& value);
+    virtual bool                    update(int id, const Employee& emp);
+    virtual bool                    remove(int id);
 
 private:
     IJsonStorage& storage_;   // 인터페이스 참조 → 실제/Mock 모두 주입 가능
     int           nextId();
+
+    static Employee        fromJson(const nlohmann::json& j);
+    static nlohmann::json  toJson(const Employee& e);
 };
 ```
 
@@ -103,28 +107,40 @@ protected:
         return { {"employees", nlohmann::json::array()} };
     }
     nlohmann::json oneRecordDb() {
-        return { {"employees", {{ {"id",1}, {"name","홍길동"},
-                                  {"department","개발팀"}, {"salary",5000000} }}} };
+        return { {"employees", {{
+            {"id", 1}, {"name", "홍길동"},
+            {"department", "개발팀"}, {"salary", 5000000}
+        }}} };
+    }
+    nlohmann::json twoRecordDb() {
+        return { {"employees", {
+            {{"id", 1}, {"name", "홍길동"},   {"department", "개발팀"}, {"salary", 5000000}},
+            {{"id", 2}, {"name", "김철수"},   {"department", "기획팀"}, {"salary", 4000000}}
+        }} };
     }
 };
 
 // create — 빈 DB에 레코드 추가 후 save 호출 확인
+// nextId()가 내부에서 load()를 1회 추가 호출하므로 총 2회 필요
 TEST_F(RepositoryTest, CreateSavesNewEmployee) {
-    EXPECT_CALL(mockStorage, load()).WillOnce(Return(emptyDb()));
+    EXPECT_CALL(mockStorage, load())
+        .WillOnce(Return(emptyDb()))   // nextId() 호출용
+        .WillOnce(Return(emptyDb()));  // create() 내부 load()
     EXPECT_CALL(mockStorage, save(_)).Times(1);
 
     Repository repo(mockStorage);
     repo.create({ 0, "김철수", "기획팀", 4000000 });
 }
 
-// readAll — 전체 레코드 반환
+// readAll — 전체 레코드 반환 (2건 기준으로 테스트)
 TEST_F(RepositoryTest, ReadAllReturnsAllEmployees) {
-    EXPECT_CALL(mockStorage, load()).WillOnce(Return(oneRecordDb()));
+    EXPECT_CALL(mockStorage, load()).WillOnce(Return(twoRecordDb()));
 
     Repository repo(mockStorage);
     auto result = repo.readAll();
-    ASSERT_EQ(result.size(), 1u);
+    ASSERT_EQ(result.size(), 2u);
     EXPECT_EQ(result[0].name, "홍길동");
+    EXPECT_EQ(result[1].name, "김철수");
 }
 
 // readById — 존재하는 ID 조회
@@ -146,14 +162,14 @@ TEST_F(RepositoryTest, ReadByIdReturnsNulloptWhenNotExists) {
     EXPECT_FALSE(result.has_value());
 }
 
-// readByKey — 부서명으로 검색
+// readByKey — 부서명으로 검색 (2건 중 1건 히트)
 TEST_F(RepositoryTest, ReadByKeyFiltersCorrectly) {
-    EXPECT_CALL(mockStorage, load()).WillOnce(Return(oneRecordDb()));
+    EXPECT_CALL(mockStorage, load()).WillOnce(Return(twoRecordDb()));
 
     Repository repo(mockStorage);
-    auto result = repo.readByKey("department", "개발팀");
+    auto result = repo.readByKey("department", "기획팀");
     ASSERT_EQ(result.size(), 1u);
-    EXPECT_EQ(result[0].name, "홍길동");
+    EXPECT_EQ(result[0].name, "김철수");
 }
 
 // update — 존재하는 ID 수정
@@ -166,9 +182,10 @@ TEST_F(RepositoryTest, UpdateReturnsTrueAndSavesWhenExists) {
     EXPECT_TRUE(ok);
 }
 
-// update — 없는 ID 수정 시 false
+// update — 없는 ID 수정 시 false 반환, save 미호출
 TEST_F(RepositoryTest, UpdateReturnsFalseWhenNotExists) {
     EXPECT_CALL(mockStorage, load()).WillOnce(Return(emptyDb()));
+    EXPECT_CALL(mockStorage, save(_)).Times(0);
 
     Repository repo(mockStorage);
     bool ok = repo.update(99, { 99, "없음", "없음", 0 });
@@ -185,9 +202,10 @@ TEST_F(RepositoryTest, RemoveReturnsTrueAndSavesWhenExists) {
     EXPECT_TRUE(ok);
 }
 
-// remove — 없는 ID 삭제 시 false
+// remove — 없는 ID 삭제 시 false 반환, save 미호출
 TEST_F(RepositoryTest, RemoveReturnsFalseWhenNotExists) {
     EXPECT_CALL(mockStorage, load()).WillOnce(Return(emptyDb()));
+    EXPECT_CALL(mockStorage, save(_)).Times(0);
 
     Repository repo(mockStorage);
     bool ok = repo.remove(99);
@@ -199,13 +217,13 @@ TEST_F(RepositoryTest, RemoveReturnsFalseWhenNotExists) {
 
 ## 완료 기준 (Definition of Done)
 
-- [ ] `create` — 저장 후 `data/employees.json` 항목 추가 확인
-- [ ] `readAll` — 전체 목록 반환 확인
-- [ ] `readById` — 존재/비존재 ID 각각 동작 확인
-- [ ] `readByKey` — 필드 값 검색 확인
-- [ ] `update` — 특정 필드 수정 후 파일 반영 확인
-- [ ] `remove` — 삭제 후 파일에서 제거 확인
-- [ ] 단위 테스트 8개 모두 PASS
+- [x] `create` — 저장 후 `data/employees.json` 항목 추가 확인
+- [x] `readAll` — 전체 목록 반환 확인
+- [x] `readById` — 존재/비존재 ID 각각 동작 확인
+- [x] `readByKey` — 필드 값 검색 확인
+- [x] `update` — 특정 필드 수정 후 파일 반영 확인
+- [x] `remove` — 삭제 후 파일에서 제거 확인
+- [x] 단위 테스트 8개 모두 PASS
 
 ## 참조
 

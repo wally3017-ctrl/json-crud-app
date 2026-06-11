@@ -113,6 +113,7 @@ json_practice/
 │   ├── Repository.h / .cpp     CRUD 로직
 │   └── Menu.h / .cpp           콘솔 UI (in_/out_ 주입으로 테스트 가능)
 ├── tests/
+│   ├── test_main.cpp           Google Test 진입점 (InitGoogleTest + RUN_ALL_TESTS)
 │   ├── MockJsonStorage.h       GMock — JsonStorage mock
 │   ├── MockRepository.h        GMock — Repository mock
 │   ├── JsonStorageTest.cpp     Phase 1 단위 테스트
@@ -169,21 +170,27 @@ private:
 ```cpp
 class Repository {
 public:
-    explicit Repository(IJsonStorage& storage);   // 인터페이스 참조로 변경
-    void                     create(const Employee& emp);
-    std::vector<Employee>    readAll();
-    std::optional<Employee>  readById(int id);
-    std::vector<Employee>    readByKey(const std::string& field,
-                                       const std::string& value);
-    bool                     update(int id, const Employee& emp);
-    bool                     remove(int id);
+    explicit Repository(IJsonStorage& storage);
+    virtual ~Repository() = default;   // MockRepository 상속 대응
+
+    virtual void                     create(const Employee& emp);
+    virtual std::vector<Employee>    readAll();
+    virtual std::optional<Employee>  readById(int id);
+    virtual std::vector<Employee>    readByKey(const std::string& field,
+                                               const std::string& value);
+    virtual bool                     update(int id, const Employee& emp);
+    virtual bool                     remove(int id);
 private:
     IJsonStorage& storage_;
     int           nextId();
+
+    static Employee        fromJson(const nlohmann::json& j);
+    static nlohmann::json  toJson(const Employee& e);
 };
 ```
 
 > `readByKey()` 추가: 과제 요구사항 "특정 ID/키 값으로 검색" 대응
+> `virtual` 키워드: `MockRepository`가 상속으로 각 메서드를 override 할 수 있도록 적용
 
 ### Menu
 
@@ -200,6 +207,7 @@ private:
     void addRecord();
     void editRecord();
     void deleteRecord();
+    void printEmployee(const Employee& e);   // 공통 직원 정보 출력 헬퍼
     Repository&   repo_;
     std::istream& in_;    // 테스트 시 std::istringstream 주입
     std::ostream& out_;   // 테스트 시 std::ostringstream 주입
