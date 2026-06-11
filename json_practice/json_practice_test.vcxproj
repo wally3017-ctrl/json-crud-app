@@ -90,6 +90,8 @@
     <ClCompile Include="tests\RepositoryTest.cpp" />
     <ClCompile Include="tests\MenuTest.cpp" />
     <ClCompile Include="tests\IntegrationTest.cpp" />
+    <ClCompile Include="tests\RegressionTest.cpp" />
+    <ClCompile Include="tests\SafetyTest.cpp" />
   </ItemGroup>
   <!-- 헤더 -->
   <ItemGroup>
